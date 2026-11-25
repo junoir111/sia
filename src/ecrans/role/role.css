@@ -1,0 +1,26 @@
+/* E4 Choix du rôle : titre, une question, deux choix expliqués. */
+.role__titre {
+  margin: 24px 0 0;
+  font-size: var(--sia-titre);
+  font-weight: 700;
+  line-height: 32px;
+}
+
+.role__phrase {
+  margin: 8px 0 32px;
+  color: var(--sia-texte-doux);
+  font-size: var(--sia-corps);
+}
+
+.role__choix {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.role__aide {
+  margin: 0 0 24px;
+  color: var(--sia-texte-doux);
+  font-size: var(--sia-aide);
+  line-height: 20px;
+}

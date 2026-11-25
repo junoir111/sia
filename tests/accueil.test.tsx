@@ -35,15 +35,11 @@ describe('Accueil (E1)', () => {
     expect(screen.getByText('Sur invitation seulement.')).toBeInTheDocument();
   });
 
-  it('« Créer mon compte » mène à l’inscription', () => {
+  it('plus d’inscription libre : un seul bouton « Me connecter », et on dit d’où vient le compte', () => {
     afficher();
-    fireEvent.click(screen.getByRole('button', { name: 'Créer mon compte' }));
-    expect(screen.getByText('écran inscription')).toBeInTheDocument();
-  });
-
-  it('« J’ai déjà un compte » mène à la connexion', () => {
-    afficher();
-    fireEvent.click(screen.getByRole('button', { name: "J'ai déjà un compte" }));
+    expect(screen.queryByRole('button', { name: 'Créer mon compte' })).not.toBeInTheDocument();
+    expect(screen.getByText(/te donne ton pseudo et ton code/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Me connecter' }));
     expect(screen.getByText('écran connexion')).toBeInTheDocument();
   });
 });

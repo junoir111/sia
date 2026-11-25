@@ -20,6 +20,7 @@ import { ListeMetier } from './ecrans/liste-metier/ListeMetier';
 import { Mur } from './ecrans/mur/Mur';
 import { ProfilClient } from './ecrans/profil-client/ProfilClient';
 import { ProfilPrestataire } from './ecrans/profil-prestataire/ProfilPrestataire';
+import { ChoixRole } from './ecrans/role/ChoixRole';
 
 /** Liste des écrans de SIA (sans le routeur, pour pouvoir la tester). */
 export function RoutesSia() {
@@ -29,7 +30,14 @@ export function RoutesSia() {
       <Route path={CHEMINS.inscription} element={<Inscription />} />
       <Route path={CHEMINS.connexion} element={<Connexion />} />
       <Route path={CHEMINS.codeSecret} element={<Bientot />} />
-      <Route path={CHEMINS.role} element={<Bientot />} />
+      <Route
+        path={CHEMINS.role}
+        element={
+          <Garde>
+            <ChoixRole />
+          </Garde>
+        }
+      />
       <Route
         path={CHEMINS.profilPrestataire}
         element={

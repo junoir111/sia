@@ -41,14 +41,26 @@ describe('Navigation', () => {
     expect(screen.getAllByText(/Se connecter/).length).toBeGreaterThan(0);
   });
 
-  it.each([CHEMINS.codeSecret, CHEMINS.role])('%s affiche « Bientôt disponible »', (chemin) => {
-    afficher(chemin);
+  it('/code-secret affiche « Bientôt disponible »', () => {
+    afficher(CHEMINS.codeSecret);
     expect(screen.getByText('Bientôt disponible')).toBeInTheDocument();
   });
 
-  it('« Bientôt disponible » a une flèche retour visible vers le Mur', () => {
+  it('/role : première connexion, on choisit prestataire ou client (jamais d’impasse)', () => {
+    localStorage.setItem(
+      'sia.session',
+      JSON.stringify({ userId: '@essai:sia', accessToken: 'faux', deviceId: 'X' }),
+    );
     afficher(CHEMINS.role);
     expect(screen.getByRole('link', { name: 'Retour' })).toHaveAttribute('href', CHEMINS.mur);
+    fireEvent.click(screen.getByRole('button', { name: 'Je cherche un service' }));
+    expect(screen.queryByRole('button', { name: 'Je propose un service' })).not.toBeInTheDocument();
+  });
+
+  it('/role sans session renvoie à l accueil', () => {
+    localStorage.clear();
+    afficher(CHEMINS.role);
+    expect(screen.getByRole('heading', { name: 'SIA' })).toBeInTheDocument();
   });
 
   it('/profil/prestataire affiche le profil prestataire (avec une session)', () => {
