@@ -2,6 +2,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { CHEMINS } from '../../chemins';
 import { lireSession } from '../../matrix/session';
 import { BoutonPrincipal } from '../../ui/BoutonPrincipal';
+import { BoutonSecondaire } from '../../ui/BoutonSecondaire';
 import './accueil.css';
 
 /** E1 Accueil : le nom SIA, une phrase, deux boutons en bas. */
@@ -23,11 +24,13 @@ export function Accueil() {
         </p>
       </div>
       <div className="accueil__actions">
-        <BoutonPrincipal onClick={() => navigate(CHEMINS.connexion)}>Me connecter</BoutonPrincipal>
+        <BoutonPrincipal onClick={() => navigate(CHEMINS.inscription)}>
+          Créer mon compte
+        </BoutonPrincipal>
+        <BoutonSecondaire onClick={() => navigate(CHEMINS.connexion)}>
+          J'ai déjà un compte
+        </BoutonSecondaire>
         <p className="accueil__note">Sur invitation seulement.</p>
-        <p className="accueil__note">
-          La personne qui t’invite te donne ton pseudo et ton code à 4 chiffres.
-        </p>
       </div>
     </main>
   );
