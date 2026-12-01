@@ -243,6 +243,12 @@ describe('limite de débit (429)', () => {
     expect(faux).toHaveBeenCalledTimes(4);
   });
 
+  it('connexion : compte verrouillé par la garde du serveur (401 M_USER_LOCKED) → verrouille, sans réessai', async () => {
+    simuler(reponse(401, { errcode: 'M_USER_LOCKED', soft_logout: false }));
+    expect(await connecter(ID, MDP)).toEqual({ ok: false, erreur: 'verrouille' });
+    expect(faux).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     [10, 500],
     [60_000, 5_000],

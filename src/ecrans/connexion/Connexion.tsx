@@ -19,6 +19,7 @@ const MESSAGES = {
   identifiants: 'Identifiant ou code incorrect.',
   reseau: 'Pas de réseau. Réessaie dans un instant.',
   'trop-de-demandes': 'Trop d’essais en même temps. Attends quelques secondes et réessaie.',
+  verrouille: 'Compte bloqué après trop de codes faux. Demande à la personne qui t’a invité de le débloquer.',
   inconnue: 'Ça n’a pas marché. Réessaie.',
   stockage: 'Le téléphone n’a pas pu garder ta connexion. Réessaie.',
 } as const;

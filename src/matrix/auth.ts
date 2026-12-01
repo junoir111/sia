@@ -237,7 +237,7 @@ export async function creerCompte(
   return echec('inconnue');
 }
 
-export type ErreurConnexion = 'identifiants' | 'reseau' | 'trop-de-demandes' | 'inconnue';
+export type ErreurConnexion = 'identifiants' | 'reseau' | 'trop-de-demandes' | 'verrouille' | 'inconnue';
 export type ResultatConnexion =
   { ok: true; session: Session } | { ok: false; erreur: ErreurConnexion };
 
@@ -284,6 +284,10 @@ export async function connecter(
   }
   if (reponse.statut === STATUT_TROP_DE_DEMANDES) {
     return { ok: false, erreur: 'trop-de-demandes' };
+  }
+  // Garde du serveur (serveur/garde-connexion) : compte bloqué après trop de codes faux, seul l'admin débloque.
+  if (reponse.corps?.errcode === 'M_USER_LOCKED') {
+    return { ok: false, erreur: 'verrouille' };
   }
   return { ok: false, erreur: 'inconnue' };
 }
