@@ -4,7 +4,9 @@ import { comme, fauxClient } from './faux-matrix';
 
 const faux = vi.hoisted(() => ({ natif: null as unknown }));
 vi.mock('../src/appareil/push-natif', () => ({ pushNatif: () => faux.natif }));
-vi.mock('../src/matrix/mur', () => ({ rejoindreMur: vi.fn(async () => '!mur:sia.tail94dc60.ts.net') }));
+vi.mock('../src/matrix/mur', () => ({
+  rejoindreMur: vi.fn(async () => '!mur:sia.tail94dc60.ts.net'),
+}));
 
 import {
   arreterNotifications,

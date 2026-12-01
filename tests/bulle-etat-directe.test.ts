@@ -8,7 +8,9 @@ const PARTICIPANTS = {
 };
 
 function salon(contenu: unknown): Room {
-  return { currentState: { getStateEvents: () => ({ getContent: () => contenu }) } } as unknown as Room;
+  return {
+    currentState: { getStateEvents: () => ({ getContent: () => contenu }) },
+  } as unknown as Room;
 }
 
 describe('lireEtat', () => {

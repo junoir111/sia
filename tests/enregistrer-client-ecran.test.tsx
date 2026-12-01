@@ -112,9 +112,7 @@ describe('Bouton « Enregistrer ce client » dans la bulle', () => {
     fireEvent.click(bouton());
     await act(async () => serveur.rejeter(coupureReseau()));
     expect(bouton()).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Pas de réseau. Réessaie dans un instant.',
-    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Pas de réseau. Réessaie dans un instant.');
     expect(screen.queryByText(/Client enregistré/)).not.toBeInTheDocument();
   });
 
@@ -122,9 +120,7 @@ describe('Bouton « Enregistrer ce client » dans la bulle', () => {
     vi.mocked(enregistrerClient).mockRejectedValueOnce(new Error('refusé'));
     afficher();
     fireEvent.click(bouton());
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Ça n’a pas marché. Réessaie.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ça n’a pas marché. Réessaie.');
     fireEvent.click(bouton());
     expect(screen.getByText(/Client enregistré/)).toBeInTheDocument();
     expect(enregistrerClient).toHaveBeenCalledTimes(2);

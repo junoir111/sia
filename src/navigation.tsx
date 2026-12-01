@@ -6,6 +6,7 @@ import { ReglesNotifications } from './coquille/ReglesNotifications';
 import { RetourSysteme } from './coquille/RetourSysteme';
 import { VerrouAppli } from './coquille/VerrouAppli';
 import { Accueil } from './ecrans/accueil/Accueil';
+import { Alertes } from './ecrans/alertes/Alertes';
 import { Bandeau } from './ecrans/bandeau/Bandeau';
 import { Bientot } from './ecrans/bientot/Bientot';
 import { Bulle } from './ecrans/bulle/Bulle';
@@ -50,6 +51,14 @@ export function RoutesSia() {
         element={
           <Garde>
             <Bulles />
+          </Garde>
+        }
+      />
+      <Route
+        path={CHEMINS.alertes}
+        element={
+          <Garde>
+            <Alertes />
           </Garde>
         }
       />

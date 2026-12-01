@@ -71,8 +71,12 @@ describe('verifierInscription', () => {
 
   describe('code secret (4 chiffres : mot de passe du compte ET verrou de l’appli)', () => {
     it('accepte 4 chiffres, zéros compris', () => {
-      expect(verifierInscription(avec({ codeSecret: '0000', confirmation: '0000' })).codeSecret).toBeUndefined();
-      expect(verifierInscription(avec({ codeSecret: '9081', confirmation: '9081' })).codeSecret).toBeUndefined();
+      expect(
+        verifierInscription(avec({ codeSecret: '0000', confirmation: '0000' })).codeSecret,
+      ).toBeUndefined();
+      expect(
+        verifierInscription(avec({ codeSecret: '9081', confirmation: '9081' })).codeSecret,
+      ).toBeUndefined();
     });
 
     it.each(['', '123', '12345', '12a4', '12 4', 'abcd'])('refuse « %s »', (codeSecret) => {

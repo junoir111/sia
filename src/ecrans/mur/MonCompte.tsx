@@ -5,7 +5,7 @@ import { CHEMINS } from '../../chemins';
 import { statutNotifications, surStatutNotifications } from '../../matrix/notifications';
 import { BoutonDeconnexion } from '../../ui/BoutonDeconnexion';
 import { RondInitiale } from '../../ui/RondInitiale';
-import { IconeBulles, IconeChevron, IconePersonnes } from '../../ui/icones';
+import { IconeBulles, IconeChevron, IconeCloche, IconePersonnes } from '../../ui/icones';
 import type { Moi } from './useMoi';
 
 type Proprietes = {
@@ -68,6 +68,15 @@ export function MonCompte({ pseudo, moi, nouveautes, onFermer }: Proprietes) {
               <Link className="compte__lien" to={CHEMINS.clients}>
                 <IconePersonnes className="compte__icone" />
                 <span>Mes clients</span>
+                <IconeChevron />
+              </Link>
+            </li>
+          )}
+          {moi?.role === 'client' && (
+            <li>
+              <Link className="compte__lien" to={CHEMINS.alertes}>
+                <IconeCloche taille={22} className="compte__icone" />
+                <span>Mes alertes</span>
                 <IconeChevron />
               </Link>
             </li>

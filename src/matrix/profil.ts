@@ -125,5 +125,7 @@ export async function enregistrerProfilClient(
 export async function lirePseudoEnregistre(session: Session): Promise<string | null> {
   const reponse = await envoyer(session, 'GET');
   if (reponse === 'reseau' || reponse.statut !== 200) return null;
-  return nettoyerProfil(reponse.corps)?.pseudo ?? nettoyerProfilClient(reponse.corps)?.pseudo ?? null;
+  return (
+    nettoyerProfil(reponse.corps)?.pseudo ?? nettoyerProfilClient(reponse.corps)?.pseudo ?? null
+  );
 }

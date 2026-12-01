@@ -516,7 +516,7 @@ describe('invitation « X vous demande » côté prestataire', () => {
       expect(c.joinRoom).not.toHaveBeenCalled();
     });
 
-    it("compte seulement les invitations valables : une invitation invalide ne prend pas de place", () => {
+    it('compte seulement les invitations valables : une invitation invalide ne prend pas de place', () => {
       const valables = salons().slice(0, 10);
       const poubelle = invitationDirecte('texte libre', { id: '!x:sia.tail94dc60.ts.net', ts: 99 });
       const c = fauxClient([...valables, poubelle.salon]);
@@ -527,7 +527,12 @@ describe('invitation « X vous demande » côté prestataire', () => {
 
 /** Bulle rejointe par moi, avec AUTRE (« join » ou « invite »), créée par `createur`. */
 function bulleOuverte(id: string, autre: 'join' | 'invite', createur: string, ts = 0) {
-  const invite = evenement({ type: 'm.room.member', stateKey: AUTRE, sender: createur, content: {} });
+  const invite = evenement({
+    type: 'm.room.member',
+    stateKey: AUTRE,
+    sender: createur,
+    content: {},
+  });
   const participants =
     createur === MOI
       ? { [MOI]: PUBLIC_CLIENT, [AUTRE]: { pseudo: 'puma', zone: 'Nzeng' } }

@@ -121,6 +121,7 @@ describe('lireStatuts', () => {
         metier: 'Plombier',
         zone: 'Akanda',
         fin: MAINTENANT + HEURE,
+        creeLe: MAINTENANT - HEURE,
         services: [{ label: 'Mur', prix: 20000 }],
       },
       {
@@ -130,6 +131,7 @@ describe('lireStatuts', () => {
         metier: 'Plombier',
         zone: 'Akanda',
         fin: MAINTENANT + HEURE,
+        creeLe: MAINTENANT - HEURE,
       },
     ]);
   });

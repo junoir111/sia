@@ -72,10 +72,10 @@ describe('grilleMur (prestataires disponibles seulement)', () => {
   });
 
   it('filtre par quartier, sans tenir compte des accents ni des majuscules', () => {
-    const g = grilleMur(
-      [statut({ zone: 'Akanda' }), statut({ eventId: '$s2', zone: 'Owendo' })],
-      { maintenant: MAINTENANT, quartier: 'akanda' },
-    );
+    const g = grilleMur([statut({ zone: 'Akanda' }), statut({ eventId: '$s2', zone: 'Owendo' })], {
+      maintenant: MAINTENANT,
+      quartier: 'akanda',
+    });
     expect(tuile(g, 'Plombier')?.dispo).toBe(1);
     const g2 = grilleMur([statut({ zone: 'Nzeng-Ayong' })], {
       maintenant: MAINTENANT,
@@ -95,9 +95,9 @@ describe('grilleMur (prestataires disponibles seulement)', () => {
 
   it('la recherche filtre sur le métier (accents ignorés)', () => {
     const s = [statut({ metier: 'Électricien' }), statut({ eventId: '$s2' })];
-    expect(grilleMur(s, { maintenant: MAINTENANT, recherche: 'electri' }).map((t) => t.metier)).toEqual([
-      'Électricien',
-    ]);
+    expect(
+      grilleMur(s, { maintenant: MAINTENANT, recherche: 'electri' }).map((t) => t.metier),
+    ).toEqual(['Électricien']);
     expect(grilleMur(s, { maintenant: MAINTENANT, recherche: 'ÉLECTRI' })).toHaveLength(1);
   });
 

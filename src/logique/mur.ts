@@ -10,6 +10,8 @@ export type EntreeStatut = {
   zone: string;
   fin: number;
   modalite?: Modalite;
+  /** Heure de publication (fil « en ce moment »). */
+  creeLe?: number;
 };
 
 export type EntreeDemande = {

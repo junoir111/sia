@@ -20,7 +20,11 @@ function json(corps: unknown, statut = 200): Response {
 }
 
 function urlDe(requete: RequestInfo | URL): string {
-  return typeof requete === 'string' ? requete : requete instanceof URL ? requete.href : requete.url;
+  return typeof requete === 'string'
+    ? requete
+    : requete instanceof URL
+      ? requete.href
+      : requete.url;
 }
 
 type Reseau = (url: string, options: RequestInit) => Promise<Response>;

@@ -13,6 +13,8 @@ export const TYPE_BULLE = 'io.sia.bulle';
 export const TYPE_FICHE = 'io.sia.fiche';
 /** Donnée de compte privée : la liste « Mes clients » du prestataire. */
 export const TYPE_CLIENTS = 'io.sia.clients';
+/** Alertes « Préviens-moi » du client (donnée privée de son compte). */
+export const TYPE_ALERTES = 'io.sia.alertes';
 export const NOM_BULLE = 'SIA · Bulle';
 export const ALGORITHME_BULLE = 'm.megolm.v1.aes-sha2';
 
@@ -54,6 +56,7 @@ declare module 'matrix-js-sdk/lib/@types/event' {
   }
   interface AccountDataEvents {
     'io.sia.clients': ClientsEnregistres;
+    'io.sia.alertes': { version: 1; alertes: { metier: string; zone: string }[] };
   }
 }
 

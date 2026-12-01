@@ -1,0 +1,89 @@
+/* « Préviens-moi » — même esprit que « Mes clients » (clients.css). */
+.alertes__titre {
+  margin: 0;
+  font-size: var(--sia-titre);
+  font-weight: 700;
+  line-height: 32px;
+}
+
+.alertes__rappel,
+.alertes__aide,
+.alertes__info {
+  margin: 8px 0 16px;
+  color: var(--sia-texte-doux);
+  font-size: var(--sia-aide);
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.alertes__aide {
+  margin-top: -8px;
+}
+
+.alertes__info {
+  padding: 12px 16px;
+  background: var(--sia-carte);
+  border-radius: var(--sia-rayon-carte);
+}
+
+.alertes__liste {
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.alertes__ligne {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--sia-ligne);
+}
+
+.alertes__textes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.alertes__metier {
+  font-size: var(--sia-corps);
+  font-weight: 600;
+}
+
+.alertes__zone,
+.alertes__attente {
+  color: var(--sia-texte-doux);
+  font-size: var(--sia-libelle);
+}
+
+.alertes__voir {
+  color: var(--sia-accent);
+  font-size: var(--sia-libelle);
+  font-weight: 600;
+}
+
+.alertes__retirer {
+  min-height: var(--sia-toucher);
+  padding: 0 12px;
+  color: var(--sia-texte-doux);
+  font-size: var(--sia-libelle);
+  font-weight: 500;
+  background: none;
+  border: none;
+  border-radius: var(--sia-rayon-rond);
+  cursor: pointer;
+}
+
+.alertes__retirer:focus-visible {
+  outline: 2px solid var(--sia-accent);
+  outline-offset: 2px;
+}
+
+.alertes__formulaire {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}

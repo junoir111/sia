@@ -35,9 +35,9 @@ const SESSION = {
 };
 const CLIENT = { simule: true } as never;
 
-function afficher() {
+function afficher(adresse: string = CHEMINS.profilClient) {
   render(
-    <MemoryRouter initialEntries={[CHEMINS.profilClient]}>
+    <MemoryRouter initialEntries={[adresse]}>
       <Routes>
         <Route path={CHEMINS.profilClient} element={<ProfilClient />} />
         <Route path={CHEMINS.accueil} element={<p>écran accueil</p>} />
@@ -130,6 +130,27 @@ describe('Écran Page client (E6)', () => {
     fireEvent.change(budget, { target: { value: '25000' } });
     fireEvent.blur(budget);
     expect(budget).toHaveValue('25 000');
+  });
+
+  it('demande en un toucher : métier et phrase déjà remplis, il reste quartier et budget', async () => {
+    afficher('/profil/client?service=Plombier&texte=J%E2%80%99ai%20une%20fuite%20d%E2%80%99eau.');
+    expect(screen.getByLabelText('De quoi as-tu besoin ?')).toHaveValue('Plombier');
+    expect(screen.getByLabelText('Précise ton besoin (facultatif)')).toHaveValue(
+      'J’ai une fuite d’eau.',
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Quartier' }), {
+      target: { value: 'Akanda' },
+    });
+    fireEvent.change(screen.getByLabelText('Ton budget, en FCFA'), { target: { value: '5000' } });
+    fireEvent.click(boutonSia());
+    expect(await screen.findByText('écran mur')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(vi.mocked(publierDemande).mock.calls[0]?.[1]).toMatchObject({
+        service: 'Plombier',
+        texte: 'J’ai une fuite d’eau.',
+        zone: 'Akanda',
+      }),
+    );
   });
 
   it('publie la demande puis arrive sur le Mur', async () => {

@@ -18,6 +18,7 @@ import { oublierMoi } from '../src/ecrans/mur/useMoi';
 import { oublierMemoireMur } from '../src/ecrans/mur/useMur';
 import { demanderA, direOui, listerBulles } from '../src/matrix/bulles';
 import type { ResumeBulle } from '../src/matrix/bulles';
+import { lireAlertes } from '../src/matrix/alertes';
 import { ecouterMur } from '../src/matrix/mur';
 import { lireProfil, lireProfilClient } from '../src/matrix/profil';
 import { lireSession } from '../src/matrix/session';
@@ -28,6 +29,10 @@ vi.mock('../src/coquille/FournisseurMatrix', () => ({ useMatrix: vi.fn() }));
 vi.mock('../src/matrix/session', () => ({ lireSession: vi.fn() }));
 vi.mock('../src/matrix/profil', () => ({ lireProfil: vi.fn(), lireProfilClient: vi.fn() }));
 vi.mock('../src/matrix/mur', () => ({ ecouterMur: vi.fn() }));
+vi.mock('../src/matrix/alertes', () => ({
+  lireAlertes: vi.fn(() => []),
+  ecouterAlertes: vi.fn(() => () => undefined),
+}));
 vi.mock('../src/matrix/bulles', () => ({
   ecouterBulles: vi.fn(() => () => undefined),
   listerBulles: vi.fn(() => []),
@@ -151,6 +156,7 @@ describe('Écrans du Mur', () => {
     vi.mocked(lireProfilClient).mockReset().mockResolvedValue(PROFIL_CLIENT);
     vi.mocked(demanderA).mockReset().mockResolvedValue({ roomId: '!bulle:sia', reutilisee: false });
     vi.mocked(direOui).mockReset().mockResolvedValue({ roomId: '!bulle:sia', reutilisee: false });
+    vi.mocked(lireAlertes).mockReset().mockReturnValue([]);
     murSimule();
   });
 
@@ -728,6 +734,69 @@ describe('Écrans du Mur', () => {
       expect(lireSucces({ succes: 3 })).toBeNull();
       expect(lireSucces(null)).toBeNull();
       expect(lireSucces({ succes: '' })).toBeNull();
+    });
+  });
+
+  describe('Mur vivant : en ce moment, demandes en un toucher, « Préviens-moi »', () => {
+    it('le fil « en ce moment » montre la dernière demande sans pseudo ; la toucher filtre le Mur', () => {
+      afficher(CHEMINS.mur);
+      const fil = screen.getByRole('region', { name: 'En ce moment sur le Mur' });
+      expect(within(fil).getByText('Demande : plombier à Akanda')).toBeInTheDocument();
+      expect(fil).not.toHaveTextContent('palmier-48');
+      fireEvent.click(within(fil).getByRole('button', { name: /Demande : plombier/ }));
+      expect(screen.getByRole('searchbox')).toHaveValue('Plombier');
+    });
+
+    it('client : un besoin courant ouvre la page de demande déjà remplie', async () => {
+      afficher(CHEMINS.mur);
+      const fuite = await screen.findByRole('link', { name: 'Fuite d’eau' });
+      expect(fuite.getAttribute('href')).toMatch(/^\/profil\/client\?service=Plombier&texte=/);
+      fireEvent.click(fuite);
+      expect(screen.getByText('écran profil client')).toBeInTheDocument();
+    });
+
+    it('prestataire : ni demandes en un toucher ni alertes', async () => {
+      vi.mocked(lireProfil).mockResolvedValue(PROFIL_PRESTA);
+      afficher(CHEMINS.mur);
+      await screen.findByRole('link', { name: 'Je suis disponible' });
+      expect(
+        screen.queryByRole('heading', { name: 'Besoin de quelque chose ?' }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Préviens-moi/ })).not.toBeInTheDocument();
+    });
+
+    it('client sans alerte : une ligne mène à « Préviens-moi »', async () => {
+      afficher(CHEMINS.mur);
+      const lien = await screen.findByRole('link', { name: /Préviens-moi quand un prestataire/ });
+      expect(lien).toHaveAttribute('href', '/alertes');
+    });
+
+    it('client avec alertes : qui est disponible pour chacune, sinon « On te prévient »', async () => {
+      vi.mocked(lireAlertes).mockReturnValue([
+        { metier: 'plombier', zone: 'Owendo' },
+        { metier: 'Peintre', zone: '' },
+      ]);
+      afficher(CHEMINS.mur);
+      const section = await screen.findByRole('region', { name: 'Mes alertes' });
+      expect(within(section).getByText('plombier · Owendo')).toBeInTheDocument();
+      expect(within(section).getByRole('link', { name: 'Voir le disponible' })).toHaveAttribute(
+        'href',
+        '/mur/metier/Plombier?quartier=Owendo',
+      );
+      expect(within(section).getByText('Peintre · partout')).toBeInTheDocument();
+      expect(within(section).getByText('On te prévient')).toBeInTheDocument();
+      expect(within(section).getByRole('link', { name: 'Gérer' })).toHaveAttribute(
+        'href',
+        '/alertes',
+      );
+    });
+
+    it('personne ici : « Préviens-moi quand il y en a un » garde le quartier', async () => {
+      afficher(CHEMINS.mur);
+      fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Port-Gentil' } });
+      expect(
+        await screen.findByRole('link', { name: 'Préviens-moi quand il y en a un' }),
+      ).toHaveAttribute('href', '/alertes?quartier=Port-Gentil');
     });
   });
 });

@@ -22,10 +22,7 @@ export type PushNatif = {
     evenement: 'jeton',
     action: (donnees: { jeton: string }) => void,
   ): Promise<{ remove: () => Promise<void> }>;
-  addListener(
-    evenement: 'echec',
-    action: () => void,
-  ): Promise<{ remove: () => Promise<void> }>;
+  addListener(evenement: 'echec', action: () => void): Promise<{ remove: () => Promise<void> }>;
 };
 
 const plugin = registerPlugin<PushNatif>('SiaPush');

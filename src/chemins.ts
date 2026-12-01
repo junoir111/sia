@@ -15,6 +15,8 @@ export const CHEMINS = {
   bulles: '/bulles',
   /** « Mes clients » : la liste privée du prestataire. */
   clients: '/clients',
+  /** « Préviens-moi » : les alertes du client. */
+  alertes: '/alertes',
   /** Motif de route ; pour un lien, utiliser cheminBulle(roomId). */
   bulle: '/bulle/:roomId',
 } as const;
@@ -31,6 +33,17 @@ function avecContexte(base: string, contexte: { quartier?: string; metier?: stri
   if (contexte.quartier) requete.set('quartier', contexte.quartier);
   const texte = requete.toString();
   return texte ? base + '?' + texte : base;
+}
+
+/** Page « Préviens-moi », déjà remplie avec un métier et un quartier quand on les connaît. */
+export function cheminAlertes(metier?: string, quartier?: string): string {
+  return avecContexte(CHEMINS.alertes, { metier, quartier });
+}
+
+/** Page de demande déjà remplie (« demandes en un toucher ») : métier et phrase. */
+export function cheminDemandeRapide(service: string, texte: string): string {
+  const requete = new URLSearchParams({ service, texte });
+  return `${CHEMINS.profilClient}?${requete.toString()}`;
 }
 
 /** Le Mur (E7), avec le quartier tapé s'il y en a un. */

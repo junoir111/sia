@@ -2,11 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   CHEMINS,
+  cheminAlertes,
   cheminFicheDemande,
   cheminFichePrestataire,
   cheminListeMetier,
 } from '../../chemins';
 import { useMatrix } from '../../coquille/FournisseurMatrix';
+import { activitesRecentes } from '../../logique/activite';
 import { cleTexte, grilleMur, libelleModalite, listeMetier } from '../../logique/mur';
 import { formaterPrix, pseudoPropose } from '../../logique/profil';
 import { Bandeau } from '../../ui/Bandeau';
@@ -18,7 +20,10 @@ import { RondInitiale } from '../../ui/RondInitiale';
 import { TuileMetier } from '../../ui/TuileMetier';
 import { IconeCloche, IconeLoupe } from '../../ui/icones';
 import { useGlisse } from '../../ui/useGlisse';
+import { useAlertes } from '../alertes/useAlertes';
 import { compterNouveautes, useBulles } from '../bulles/useBulles';
+import { AlertesMur, DemandesRapides } from './AlertesMur';
+import { EnCeMoment } from './EnCeMoment';
 import { MonCompte } from './MonCompte';
 import { ilYa } from './navigation-mur';
 import { useMoi } from './useMoi';
@@ -39,6 +44,7 @@ export function Mur() {
   const rattrape = useRattrapage(client);
   const grille = useGlisse<HTMLUListElement>();
   const { moi, userId, chargement } = useMoi();
+  const alertes = useAlertes(client);
   // Au retour d'une page fille, on retrouve le texte tapé (et plus bas, la position).
   const [position] = useState(() => lirePosition());
   const [texte, setTexte] = useState(
@@ -96,7 +102,8 @@ export function Mur() {
   const cible = quartierLien ?? '';
   const cibleTexte = parMetier ? texte.trim() : '';
   useEffect(() => {
-    if ((requete.get('quartier') ?? '') === cible && (requete.get('q') ?? '') === cibleTexte) return;
+    if ((requete.get('quartier') ?? '') === cible && (requete.get('q') ?? '') === cibleTexte)
+      return;
     const suivante: Record<string, string> = {};
     if (cible) suivante.quartier = cible;
     if (cibleTexte) suivante.q = cibleTexte;
@@ -147,9 +154,19 @@ export function Mur() {
   else if (tuiles.length === 0) {
     const filtre = texte.trim() !== '';
     prestataires = (
-      <p className="mur__attente" aria-live="polite">
-        {filtre ? 'Personne de disponible ici.' : 'Aucun prestataire disponible pour l’instant.'}
-      </p>
+      <div className="mur__vide">
+        <p className="mur__attente" aria-live="polite">
+          {filtre ? 'Personne de disponible ici.' : 'Aucun prestataire disponible pour l’instant.'}
+        </p>
+        {moi?.role !== 'prestataire' && (
+          <Link
+            className="mur__vide-lien"
+            to={cheminAlertes(parMetier ? texte.trim() : undefined, quartierLien)}
+          >
+            Préviens-moi quand il y en a un
+          </Link>
+        )}
+      </div>
     );
   } else if (metierUnique) {
     prestataires = (
@@ -208,6 +225,16 @@ export function Mur() {
           </button>
         </div>
       </header>
+      {vue.pret && (
+        <EnCeMoment
+          activites={activitesRecentes(vue.statuts, vue.demandes, vue.maintenant, userId)}
+          maintenant={vue.maintenant}
+          onChoisir={(filtre) => {
+            setTexte(filtre);
+            window.scrollTo(0, 0);
+          }}
+        />
+      )}
       <div className="mur__recherche">
         <IconeLoupe className="mur__loupe" />
         <input
@@ -248,6 +275,10 @@ export function Mur() {
           })}
         </div>
       )}
+      {moi?.role === 'client' && vue.pret && (
+        <AlertesMur alertes={alertes} statuts={vue.statuts} maintenant={vue.maintenant} />
+      )}
+      {moi?.role !== 'prestataire' && !chargement && <DemandesRapides />}
       {prestataires}
       {demandesVisibles.length > 0 && (
         <section className="mur__bloc mur__clients" aria-label="Demandes des clients">

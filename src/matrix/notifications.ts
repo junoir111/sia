@@ -2,12 +2,14 @@ import {
   ConditionKind,
   PushRuleActionName,
   PushRuleKind,
+  type PushRuleCondition,
   type MatrixClient,
 } from 'matrix-js-sdk';
 import { lireDisponible } from '../appareil/disponible';
 import { pushNatif, type PushNatif } from '../appareil/push-natif';
 import { APP_ID_PUSH, URL_PASSERELLE_PUSH } from '../config';
 import { TYPE_ANNONCE, TYPE_STATUT } from './evenements';
+import { ALERTES_MAX, motifRegle, type Alerte } from '../logique/alertes';
 import { rejoindreMur } from './mur';
 
 /*
@@ -155,6 +157,52 @@ export async function reglerNotificationPrestataires(
   estClient: boolean,
 ): Promise<void> {
   await reglerSurLeMur(client, ID_REGLE_PRESTATAIRES, TYPE_STATUT, estClient);
+}
+
+function correspond(key: string, pattern: string): PushRuleCondition {
+  return { kind: ConditionKind.EventMatch, key, pattern };
+}
+
+/** Préfixe des règles « Préviens-moi » (une par alerte : sia.alerte.0, .1, .2). */
+const PREFIXE_REGLE_ALERTE = 'sia.alerte.';
+
+/**
+ * CLIENT : règles de notification selon ses alertes « Préviens-moi ».
+ * - Aucune alerte : on est prévenu pour TOUT prestataire qui se rend disponible (règle large, comme avant).
+ * - Des alertes : seulement pour le bon métier (et le bon quartier s'il y en a un) ; la règle large est retirée.
+ * Un prestataire (`estClient` faux) n'a ni l'une ni les autres. Ne rejette jamais.
+ */
+export async function reglerPreventions(
+  client: MatrixClient,
+  estClient: boolean,
+  alertes: readonly Alerte[],
+): Promise<void> {
+  const actives = estClient ? alertes.slice(0, ALERTES_MAX) : [];
+  let salonMur: string | null = null;
+  for (let i = 0; i < ALERTES_MAX; i += 1) {
+    const id = `${PREFIXE_REGLE_ALERTE}${i}`;
+    const alerte = actives[i];
+    try {
+      if (!alerte) {
+        await client.deletePushRule('global', PushRuleKind.Override, id).catch(() => undefined);
+        continue;
+      }
+      salonMur ??= await rejoindreMur(client);
+      const conditions: PushRuleCondition[] = [
+        correspond('type', TYPE_STATUT),
+        correspond('room_id', salonMur),
+        correspond('content.metier', motifRegle(alerte.metier)),
+        ...(alerte.zone ? [correspond('content.zone', motifRegle(alerte.zone))] : []),
+      ];
+      await client.addPushRule('global', PushRuleKind.Override, id, {
+        conditions,
+        actions: [PushRuleActionName.Notify],
+      });
+    } catch {
+      // Serveur injoignable : refait à la prochaine ouverture ou au prochain changement d'alerte.
+    }
+  }
+  await reglerNotificationPrestataires(client, estClient && actives.length === 0);
 }
 
 /**

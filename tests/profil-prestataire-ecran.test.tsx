@@ -10,10 +10,7 @@ import { monStatutActif, publierStatut, retirerStatut } from '../src/matrix/mur'
 import { enregistrerProfil, lireProfil } from '../src/matrix/profil';
 import { lireSession } from '../src/matrix/session';
 import { ecrireDisponible, lireDisponible } from '../src/appareil/disponible';
-import {
-  reglerNotificationDemandes,
-  reglerNotificationPrestataires,
-} from '../src/matrix/notifications';
+import { reglerNotificationDemandes, reglerPreventions } from '../src/matrix/notifications';
 import { coupureReseau, differe } from './faux-ecran';
 
 // Jamais le vrai serveur ni le vrai stockage : tout est simulé.
@@ -39,7 +36,7 @@ vi.mock('../src/appareil/disponible', () => ({
 }));
 vi.mock('../src/matrix/notifications', () => ({
   reglerNotificationDemandes: vi.fn(async () => undefined),
-  reglerNotificationPrestataires: vi.fn(async () => undefined),
+  reglerPreventions: vi.fn(async () => undefined),
 }));
 vi.mock('../src/appareil/photo', () => ({
   lirePhoto: vi.fn().mockResolvedValue(null),
@@ -186,7 +183,7 @@ describe('Écran Profil prestataire (E5)', () => {
     fireEvent.click(boutonSia());
 
     await waitFor(() => expect(reglerNotificationDemandes).toHaveBeenCalledWith(CLIENT, true));
-    expect(reglerNotificationPrestataires).toHaveBeenCalledWith(CLIENT, false);
+    expect(reglerPreventions).toHaveBeenCalledWith(CLIENT, false, []);
   });
 
   it('déjà visible : un toucher sur SIA éteint, sans quitter la page', async () => {

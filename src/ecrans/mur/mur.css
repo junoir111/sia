@@ -249,3 +249,184 @@
 .compte__fermer {
   margin-top: 8px;
 }
+
+/* Fil « en ce moment » : un point vert qui bat, une nouvelle à la fois (sans pseudo). */
+.mur__direct {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 4px 4px 4px 14px;
+  background: var(--sia-carte);
+  border: 1px solid var(--sia-ligne);
+  border-radius: var(--sia-rayon-rond);
+}
+
+.mur__direct-point {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  background: var(--sia-accent);
+  border-radius: 50%;
+  animation: mur-direct 1.4s ease-in-out infinite alternate;
+}
+
+.mur__direct-ligne {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+  animation: mur-direct-entree 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mur__direct-texte {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--sia-libelle);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mur__direct-quand {
+  flex: none;
+  color: var(--sia-texte-doux);
+  font-size: var(--sia-aide);
+}
+
+.mur__direct-suivant {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--sia-texte-doux);
+  background: none;
+  border: none;
+  border-radius: var(--sia-rayon-rond);
+  cursor: pointer;
+}
+
+@keyframes mur-direct {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@keyframes mur-direct-entree {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mur__direct-point,
+  .mur__direct-ligne {
+    animation: none;
+  }
+}
+
+/* « Demandes en un toucher » */
+.mur__rapides {
+  margin-top: 24px;
+}
+
+.mur__puces--rapides {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mur__puce--lien {
+  display: inline-flex;
+  align-items: center;
+  color: var(--sia-texte);
+  text-decoration: none;
+}
+
+/* « Préviens-moi » sur le Mur (client) */
+.mur__prevenir {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--sia-toucher);
+  margin-top: 16px;
+  padding: 8px 12px 8px 16px;
+  color: var(--sia-texte);
+  font-size: var(--sia-libelle);
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--sia-carte);
+  border: 1px solid var(--sia-ligne);
+  border-radius: var(--sia-rayon-carte);
+}
+
+.mur__prevenir span {
+  flex: 1;
+}
+
+.mur__alertes {
+  margin-top: 24px;
+}
+
+.mur__alertes-tete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.mur__alertes-gerer,
+.mur__alerte-voir,
+.mur__vide-lien {
+  color: var(--sia-accent);
+  font-size: var(--sia-libelle);
+  font-weight: 600;
+}
+
+.mur__alertes-liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mur__alerte {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--sia-toucher);
+  border-bottom: 1px solid var(--sia-ligne);
+}
+
+.mur__alerte-nom {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mur__alerte-attente {
+  flex: none;
+  color: var(--sia-texte-doux);
+  font-size: var(--sia-aide);
+}
+
+.mur__vide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}

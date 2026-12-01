@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FocusEvent, KeyboardEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { MatrixClient } from 'matrix-js-sdk';
 import { CHEMINS, cheminMur } from '../../chemins';
 import { useMatrix } from '../../coquille/FournisseurMatrix';
@@ -12,7 +12,8 @@ import { LIMITES, formaterPrix, lirePrix, pseudoPropose } from '../../logique/pr
 import type { Session } from '../../matrix/auth';
 import type { ResumeBulle } from '../../matrix/bulles';
 import { publierDemande, retirerDemande } from '../../matrix/mur';
-import { reglerNotificationPrestataires } from '../../matrix/notifications';
+import { lireAlertes } from '../../matrix/alertes';
+import { reglerPreventions } from '../../matrix/notifications';
 import {
   enregistrerProfilClient,
   lireProfilClient,
@@ -124,6 +125,14 @@ function saisieDepuisDemande(d: DemandeClient): SaisieClient {
   };
 }
 
+/** « Demande en un toucher » : le métier et la phrase arrivent dans l'adresse (?service=…&texte=…). */
+function avecModele(saisie: SaisieClient, requete: URLSearchParams): SaisieClient {
+  const service = requete.get('service')?.trim().slice(0, LIMITES.service);
+  if (!service) return saisie;
+  const texte = (requete.get('texte') ?? '').trim().slice(0, TEXTE_DEMANDE_MAX);
+  return { ...saisie, service, texte };
+}
+
 function saisieDeDepart(userId: string, enCours: DemandeEnCours | null): SaisieClient {
   if (enCours) return saisieDepuisDemande(enCours.demande);
   return { pseudo: pseudoPropose(userId), zone: '', service: '', budget: '', texte: '' };
@@ -136,15 +145,17 @@ export function ProfilClient() {
   const bulles = useBulles(client);
   const [session] = useState(lireSession);
   const [enCours, setEnCours] = useState(() => lireDemandeEnCours(Date.now()));
+  const [requete, setRequete] = useSearchParams();
   const [saisie, setSaisie] = useState<SaisieClient>(() =>
-    saisieDeDepart(session?.userId ?? '', enCours),
+    avecModele(saisieDeDepart(session?.userId ?? '', enCours), requete),
   );
   const [erreurs, setErreurs] = useState<ErreursDemande>({});
   const [bandeau, setBandeau] = useState<string | null>(null);
   // Ce que le bouton montre PENDANT que le serveur confirme le retrait de la demande (affichage immédiat).
   // Quand le serveur refuse, on l'enlève : l'écran retrouve tout seul l'état d'avant. null : rien n'est en route.
   const [attendu, setAttendu] = useState<'retiree' | null>(null);
-  const [modifie, setModifie] = useState(false);
+  // Arrivé par une « demande en un toucher » : le formulaire est déjà rempli, il reste à publier.
+  const [modifie, setModifie] = useState(() => Boolean(requete.get('service')?.trim()));
   const [retiree, setRetiree] = useState(false);
   const [edition, setEdition] = useState(false);
   const [focusPseudo, setFocusPseudo] = useState(false);
@@ -184,6 +195,11 @@ export function ProfilClient() {
   useEffect(() => {
     if (edition) champPseudo.current?.focus();
   }, [edition]);
+
+  // Le modèle est repris une fois : l'adresse est nettoyée (un retour ou un rechargement ne le remet pas).
+  useEffect(() => {
+    if (requete.has('service') || requete.has('texte')) setRequete({}, { replace: true });
+  }, [requete, setRequete]);
 
   // Pseudo et quartier enregistrés sur le serveur (sauf si une demande en cours les donne déjà).
   useEffect(() => {
@@ -259,7 +275,7 @@ export function ProfilClient() {
     // Les écrans suivants (Mur, fiches) savent tout de suite qui je suis, sans attendre le serveur.
     memoriserMoi(session.userId, { role: 'client', pseudo: demande.pseudo, zone: demande.zone });
     // Dès la première demande : prévenu quand un prestataire se rend disponible (sans attendre la prochaine ouverture).
-    if (client) void reglerNotificationPrestataires(client, true);
+    if (client) void reglerPreventions(client, true, lireAlertes(client));
     // Au Mur dès le toucher. Le serveur travaille derrière ; s'il refuse, on revient ici avec ce qui était tapé.
     navigate(cheminMur());
     const erreur = await enFile(() => publierLaDemande(session, client, demande, enCours));

@@ -116,9 +116,7 @@ describe('Écran Mes clients', () => {
     expect(screen.getByRole('button', { name: 'Écrire à abel-7' })).toBeDisabled();
 
     await act(async () => serveur.rejeter(coupureReseau()));
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Pas de réseau. Réessaie dans un instant.',
-    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Pas de réseau. Réessaie dans un instant.');
     expect(screen.getByRole('button', { name: 'Écrire à zoé-12' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Écrire à zoé-12' })).toHaveTextContent('Écrire');
     expect(screen.queryByText('écran bulle')).not.toBeInTheDocument();
@@ -128,9 +126,7 @@ describe('Écran Mes clients', () => {
     vi.mocked(ecrireA).mockRejectedValue(new Error('refusé'));
     afficher();
     fireEvent.click(screen.getByRole('button', { name: 'Écrire à abel-7' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Ça n’a pas marché. Réessaie.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ça n’a pas marché. Réessaie.');
   });
 
   it('« Écrire » attend que mon profil soit lu (pas de pseudo ni de quartier à envoyer sinon)', () => {
@@ -162,9 +158,7 @@ describe('Écran Mes clients', () => {
 
     await act(async () => serveur.rejeter(coupureReseau()));
     expect(screen.getByText('zoé-12')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Pas de réseau. Réessaie dans un instant.',
-    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Pas de réseau. Réessaie dans un instant.');
   });
 
   it('client Matrix pas encore prêt : « Chargement… »', () => {

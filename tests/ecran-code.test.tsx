@@ -213,9 +213,7 @@ describe('Écran du code — sortie', () => {
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Se déconnecter' }),
     );
-    expect(
-      await screen.findByText('La déconnexion n’a pas marché. Réessaie.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('La déconnexion n’a pas marché. Réessaie.')).toBeInTheDocument();
     expect(deconnecter).toHaveBeenCalledWith(SESSION);
     expect(screen.queryByText('écran accueil')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Entre ton code' })).toBeInTheDocument();
@@ -237,9 +235,7 @@ describe('Écran du code — sortie', () => {
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Se déconnecter' }),
     );
-    expect(
-      await screen.findByText('La déconnexion n’a pas marché. Réessaie.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('La déconnexion n’a pas marché. Réessaie.')).toBeInTheDocument();
     expect(screen.queryByText('écran accueil')).not.toBeInTheDocument();
   });
 
