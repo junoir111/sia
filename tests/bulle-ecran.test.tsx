@@ -10,8 +10,10 @@ import {
   accepterNouvelAppareil,
   bulleSaine,
   chargerPhoto,
+  chargerVocal,
   envoyerMessage,
   envoyerPhoto,
+  envoyerVocal,
   listerBulles,
   prechaufferBulle,
   reessayerMessage,
@@ -21,6 +23,7 @@ import {
 } from '../src/matrix/bulles';
 import type { ResumeBulle } from '../src/matrix/bulles';
 import { marquerAffiche } from '../src/matrix/ephemere';
+import { demarrerEnregistrement } from '../src/appareil/micro';
 
 // Jamais le vrai serveur : le client Matrix, les bulles et l'effacement sont simulés.
 vi.mock('../src/coquille/FournisseurMatrix', () => ({ useMatrix: vi.fn() }));
@@ -29,6 +32,10 @@ vi.mock('../src/matrix/ephemere', () => ({
   echeanceEffacement: vi.fn(() => null),
 }));
 vi.mock('../src/matrix/annuaire', () => ({ pseudoDe: vi.fn() }));
+vi.mock('../src/appareil/micro', () => ({
+  microDisponible: () => true,
+  demarrerEnregistrement: vi.fn(),
+}));
 vi.mock('../src/matrix/bulles', async (importOriginal) => ({
   lireEtat: (await importOriginal<typeof import('../src/matrix/bulles')>()).lireEtat,
   ErreurEnvoiBulle: class ErreurEnvoiBulle extends Error {
@@ -42,6 +49,9 @@ vi.mock('../src/matrix/bulles', async (importOriginal) => ({
   accepterNouvelAppareil: vi.fn(),
   bulleSaine: vi.fn(),
   chargerPhoto: vi.fn(),
+  chargerVocal: vi.fn(),
+  DUREE_VOCAL_MAX_MS: 60_000,
+  envoyerVocal: vi.fn(),
   ecouterBulles: vi.fn(() => () => undefined),
   listerBulles: vi.fn(),
   envoyerMessage: vi.fn(),
@@ -67,6 +77,8 @@ type FauxEv = {
   illisible?: boolean;
   /** Contenu d'un message PHOTO (événement m.image avec un fichier chiffré). */
   photo?: unknown;
+  /** Contenu d'un message VOCAL (événement m.audio avec un fichier chiffré, 12 s). */
+  vocal?: unknown;
   /** Statut d'un écho local (null : événement venu du serveur). */
   status?: string | null;
   txn?: string;
@@ -95,9 +107,11 @@ function fauxEvenement(e: FauxEv) {
     getId: () => e.id,
     getType: () => e.type ?? 'm.room.message',
     getContent: () =>
-      e.photo
-        ? { msgtype: 'm.image', body: 'Photo', file: e.photo }
-        : { msgtype: 'm.text', body: e.body },
+      e.vocal
+        ? { msgtype: 'm.audio', body: 'Vocal', file: e.vocal, info: { duration: 12_000 } }
+        : e.photo
+          ? { msgtype: 'm.image', body: 'Photo', file: e.photo }
+          : { msgtype: 'm.text', body: e.body },
     getSender: () => e.sender,
     getRoomId: () => e.roomId ?? SALON,
     status: e.status ?? null,
@@ -149,7 +163,7 @@ function resume(o: Partial<ResumeBulle> = {}): ResumeBulle {
 let client = fauxClient([]);
 
 function afficher() {
-  render(
+  return render(
     <MemoryRouter initialEntries={[cheminBulle(SALON)]}>
       <Routes>
         <Route path={CHEMINS.bulle} element={<Bulle />} />
@@ -269,8 +283,7 @@ describe('Écran Bulle (M4)', () => {
     expect(marquerAffiche).toHaveBeenCalledTimes(1);
     const { on } = client as unknown as { on: ReturnType<typeof vi.fn> };
     const relire = on.mock.calls.find(([nom]) => nom === 'Room.timeline')?.[1] as
-      | (() => void)
-      | undefined;
+      (() => void) | undefined;
     expect(relire).toBeDefined();
     // Chaque rafraîchissement du fil refait des objets « message » tout neufs.
     act(() => relire?.());
@@ -489,7 +502,9 @@ describe('Photos dans la bulle', () => {
     vi.mocked(useMatrix).mockReturnValue({ client, etat: 'pret' });
     vi.mocked(listerBulles).mockReset().mockReturnValue([resume()]);
     vi.mocked(bulleSaine).mockReset().mockReturnValue(true);
-    vi.mocked(surveillerBulle).mockReset().mockReturnValue(() => undefined);
+    vi.mocked(surveillerBulle)
+      .mockReset()
+      .mockReturnValue(() => undefined);
     vi.mocked(signalerEcriture).mockReset().mockResolvedValue(undefined);
     vi.mocked(marquerAffiche).mockReset();
     vi.mocked(pseudoDe).mockReturnValue('palmier-48');
@@ -515,7 +530,9 @@ describe('Photos dans la bulle', () => {
   });
 
   it('dévoilée, la photo se recouvre au bout de 5 s et les octets sont relâchés', async () => {
-    vi.mocked(chargerPhoto).mockResolvedValue(new Blob([new Uint8Array([1])], { type: 'image/jpeg' }));
+    vi.mocked(chargerPhoto).mockResolvedValue(
+      new Blob([new Uint8Array([1])], { type: 'image/jpeg' }),
+    );
     vi.useFakeTimers();
     afficher();
     fireEvent.click(screen.getByRole('button', { name: /Touche pour voir/ }));
@@ -547,5 +564,152 @@ describe('Photos dans la bulle', () => {
     const entree = screen.getByLabelText('Envoyer une photo', { selector: 'input' });
     fireEvent.change(entree, { target: { files: [fichier] } });
     await vi.waitFor(() => expect(envoyerPhoto).toHaveBeenCalledWith(client, SALON, fichier));
+  });
+});
+
+describe('Messages vocaux dans la bulle', () => {
+  const vraiCreer = URL.createObjectURL;
+  const vraiRevoke = URL.revokeObjectURL;
+  const vraiAudio = globalThis.Audio;
+  let finLecture: (() => void) | null = null;
+  const jouer = vi.fn(async () => undefined);
+
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:vocal');
+    URL.revokeObjectURL = vi.fn();
+    finLecture = null;
+    jouer.mockClear();
+    globalThis.Audio = vi.fn(function FauxAudio() {
+      return {
+        play: jouer,
+        pause: vi.fn(),
+        addEventListener: (nom: string, f: () => void) => {
+          if (nom === 'ended') finLecture = f;
+        },
+      };
+    }) as unknown as typeof Audio;
+    client = fauxClient([{ id: '$vo', body: 'Vocal', sender: AUTRE, vocal: FICHIER_PHOTO }]);
+    vi.mocked(useMatrix).mockReturnValue({ client, etat: 'pret' });
+    vi.mocked(listerBulles).mockReset().mockReturnValue([resume()]);
+    vi.mocked(bulleSaine).mockReset().mockReturnValue(true);
+    vi.mocked(surveillerBulle)
+      .mockReset()
+      .mockReturnValue(() => undefined);
+    vi.mocked(signalerEcriture).mockReset().mockResolvedValue(undefined);
+    vi.mocked(marquerAffiche).mockReset();
+    vi.mocked(pseudoDe).mockReturnValue('palmier-48');
+    vi.mocked(chargerVocal).mockReset();
+    vi.mocked(envoyerVocal).mockReset().mockResolvedValue('$vx');
+    vi.mocked(demarrerEnregistrement).mockReset();
+  });
+
+  afterEach(() => {
+    URL.createObjectURL = vraiCreer;
+    URL.revokeObjectURL = vraiRevoke;
+    globalThis.Audio = vraiAudio;
+  });
+
+  it('un vocal reçu s’écoute une seule fois, puis affiche « Écouté »', async () => {
+    vi.mocked(chargerVocal).mockResolvedValue(
+      new Blob([new Uint8Array([1])], { type: 'audio/webm' }),
+    );
+    afficher();
+    fireEvent.click(screen.getByRole('button', { name: /Écouter · 0:12/ }));
+    await vi.waitFor(() => expect(jouer).toHaveBeenCalledTimes(1));
+    expect(chargerVocal).toHaveBeenCalledWith(client, FICHIER_PHOTO);
+    act(() => finLecture?.());
+    const bouton = await screen.findByRole('button', { name: 'Écouté' });
+    expect(bouton).toBeDisabled();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:vocal');
+    fireEvent.click(bouton);
+    expect(chargerVocal).toHaveBeenCalledTimes(1);
+  });
+
+  it('vocal illisible : un repère, aucune lecture', async () => {
+    vi.mocked(chargerVocal).mockResolvedValue(null);
+    // Autre identifiant : « $vo » est déjà marqué écouté par le test précédent (mémoire de l'appareil).
+    client = fauxClient([{ id: '$vo2', body: 'Vocal', sender: AUTRE, vocal: FICHIER_PHOTO }]);
+    vi.mocked(useMatrix).mockReturnValue({ client, etat: 'pret' });
+    afficher();
+    fireEvent.click(screen.getByRole('button', { name: /Écouter/ }));
+    expect(await screen.findByText('Vocal illisible')).toBeInTheDocument();
+    expect(jouer).not.toHaveBeenCalled();
+  });
+
+  it('mon propre vocal montre sa durée, sans bouton d’écoute', () => {
+    client = fauxClient([{ id: '$vm', body: 'Vocal', sender: MOI, vocal: FICHIER_PHOTO }]);
+    vi.mocked(useMatrix).mockReturnValue({ client, etat: 'pret' });
+    afficher();
+    expect(screen.getByText('Vocal · 0:12')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Écouter/ })).not.toBeInTheDocument();
+  });
+
+  it('micro → enregistrement → flèche : le vocal part chiffré', async () => {
+    client = fauxClient([]);
+    vi.mocked(useMatrix).mockReturnValue({ client, etat: 'pret' });
+    const son = new Blob([new Uint8Array([5, 5])], { type: 'audio/webm' });
+    vi.mocked(demarrerEnregistrement).mockResolvedValue({
+      arreter: vi.fn(async () => ({ son, dureeMs: 4000 })),
+      annuler: vi.fn(),
+    });
+    afficher();
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer un vocal' }));
+    const envoyerVocalBouton = await screen.findByRole('button', { name: 'Envoyer le vocal' });
+    expect(screen.queryByLabelText('Écris un message')).not.toBeInTheDocument();
+    fireEvent.click(envoyerVocalBouton);
+    await vi.waitFor(() => expect(envoyerVocal).toHaveBeenCalledWith(client, SALON, son, 4000));
+    expect(screen.getByLabelText('Écris un message')).toBeInTheDocument();
+  });
+
+  it('l’appli passe derrière pendant l’enregistrement : micro coupé, rien n’est envoyé', async () => {
+    client = fauxClient([]);
+    vi.mocked(useMatrix).mockReturnValue({ client, etat: 'pret' });
+    const annuler = vi.fn();
+    vi.mocked(demarrerEnregistrement).mockResolvedValue({ arreter: vi.fn(), annuler });
+    afficher();
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer un vocal' }));
+    await screen.findByRole('button', { name: 'Envoyer le vocal' });
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    expect(annuler).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Envoyer le vocal' })).not.toBeInTheDocument();
+    expect(envoyerVocal).not.toHaveBeenCalled();
+  });
+
+  it('bulle quittée pendant l’ouverture du micro : le micro est relâché, rien ne part', async () => {
+    client = fauxClient([]);
+    vi.mocked(useMatrix).mockReturnValue({ client, etat: 'pret' });
+    const annuler = vi.fn();
+    let ouvrir: (e: { arreter: () => Promise<null>; annuler: () => void }) => void = () =>
+      undefined;
+    vi.mocked(demarrerEnregistrement).mockReturnValue(
+      new Promise((r) => {
+        ouvrir = r;
+      }),
+    );
+    const { unmount } = afficher();
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer un vocal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer un vocal' }));
+    expect(demarrerEnregistrement).toHaveBeenCalledTimes(1); // pas deux micros
+    unmount();
+    await act(async () => {
+      ouvrir({ arreter: vi.fn(async () => null), annuler });
+      await Promise.resolve();
+    });
+    expect(annuler).toHaveBeenCalled();
+    expect(envoyerVocal).not.toHaveBeenCalled();
+  });
+
+  it('micro refusé : un bandeau clair, rien n’est envoyé', async () => {
+    client = fauxClient([]);
+    vi.mocked(useMatrix).mockReturnValue({ client, etat: 'pret' });
+    vi.mocked(demarrerEnregistrement).mockRejectedValue(new Error('NotAllowedError'));
+    afficher();
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer un vocal' }));
+    expect(await screen.findByText(/micro n’est pas autorisé/)).toBeInTheDocument();
+    expect(envoyerVocal).not.toHaveBeenCalled();
   });
 });

@@ -99,6 +99,23 @@ export function IconeAppareilPhoto({ taille = 22, className }: ProprietesIcone) 
   );
 }
 
+export function IconeMicro({ taille = 22, className }: ProprietesIcone) {
+  return (
+    <svg {...cadre(taille, className)} strokeWidth={1.7}>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+    </svg>
+  );
+}
+
+export function IconeLecture({ taille = 18, className }: ProprietesIcone) {
+  return (
+    <svg {...cadre(taille, className)} strokeWidth={1.8}>
+      <path d="M8 5.5v13l10-6.5Z" />
+    </svg>
+  );
+}
+
 export function IconeCroix({ taille = 14, className }: ProprietesIcone) {
   return (
     <svg {...cadre(taille, className)} strokeWidth={2.4}>

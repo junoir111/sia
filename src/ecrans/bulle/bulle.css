@@ -435,3 +435,62 @@
   border-radius: var(--sia-rayon-carte);
   object-fit: contain;
 }
+
+/* Message vocal : un bouton « Écouter · 0:12 » (une seule écoute), ou juste la durée pour le mien. */
+.message__vocal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.message__vocal:disabled {
+  color: var(--sia-texte-doux);
+  cursor: default;
+}
+
+.message__vocal--moi {
+  cursor: default;
+}
+
+/* Barre d'enregistrement : annuler, point rouge qui bat, temps écoulé, envoyer. */
+.bulle__enregistrement {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+}
+
+.bulle__enregistrement-point {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  background: #d64545;
+  border-radius: 50%;
+  animation: bulle-enregistre 1s ease-in-out infinite alternate;
+}
+
+.bulle__enregistrement-temps {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--sia-texte-doux);
+}
+
+@keyframes bulle-enregistre {
+  to {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bulle__enregistrement-point {
+    animation: none;
+  }
+}

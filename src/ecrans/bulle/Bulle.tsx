@@ -15,6 +15,7 @@ import {
   chargerPhoto,
   envoyerMessage,
   envoyerPhoto,
+  envoyerVocal,
   prechaufferBulle,
   reessayerMessage,
   signalerEcriture,
@@ -30,7 +31,9 @@ import { RondInitiale } from '../../ui/RondInitiale';
 import { IconeAppareilPhoto, IconeChevron, IconeEnvoyer, IconeRetour } from '../../ui/icones';
 import { familleErreur } from '../profil-client/branchements';
 import { useBulles } from '../bulles/useBulles';
+import type { VocalEnregistre } from '../../appareil/micro';
 import { EnregistrerClient } from './EnregistrerClient';
+import { Enregistreur, VocalRecu } from './Vocal';
 import { autreDeLaBulle, tempsRestant, useMessages } from './messages';
 import type { Message } from './messages';
 import './bulle.css';
@@ -119,7 +122,12 @@ function Photo({ c, photo }: { c: MatrixClient; photo: FichierChiffre }) {
 
   if (etat === 'affiche' && url) {
     return (
-      <button type="button" className="message__photo" onClick={recouvrir} aria-label="Cacher la photo">
+      <button
+        type="button"
+        className="message__photo"
+        onClick={recouvrir}
+        aria-label="Cacher la photo"
+      >
         <img className="message__image" src={url} alt="Photo" />
       </button>
     );
@@ -164,7 +172,9 @@ function BulleMessage({
   return (
     <li className={message.moi ? 'message message--moi' : 'message'}>
       <span className="masque">{message.moi ? 'Toi : ' : 'Message : '}</span>
-      {message.photo ? (
+      {message.vocal ? (
+        <VocalRecu c={c} id={id} moi={moi} vocal={message.vocal} />
+      ) : message.photo ? (
         <Photo c={c} photo={message.photo} />
       ) : (
         <p className="message__texte">{garderMontants(message.texte)}</p>
@@ -230,6 +240,9 @@ export function Bulle() {
   const [acceptation, setAcceptation] = useState(false);
   // Photo bloquée par un nouvel appareil : à renvoyer après acceptation.
   const [photoAppareil, setPhotoAppareil] = useState<Blob | null>(null);
+  // Vocal bloqué par un nouvel appareil : à renvoyer après acceptation.
+  const [vocalAppareil, setVocalAppareil] = useState<VocalEnregistre | null>(null);
+  const [enregistre, setEnregistre] = useState(false);
   const dernierSignal = useRef(0);
   const champPhoto = useRef<HTMLInputElement>(null);
   const fin = useRef<HTMLDivElement>(null);
@@ -324,6 +337,20 @@ export function Bulle() {
     });
   }
 
+  /** Vocal enregistré : part tout de suite, chiffré (même parcours d'erreurs que la photo). */
+  function envoyerUnVocal(vocal: VocalEnregistre) {
+    if (!client || !peutEcrire) return;
+    setBandeau(null);
+    void envoyerVocal(client, roomId, vocal.son, vocal.dureeMs).catch((erreur: unknown) => {
+      if (estNouvelAppareil(erreur)) {
+        setVocalAppareil(vocal);
+        setAppareil({ corps: '', erreur: null });
+      } else if (!estPasEnvoye(erreur)) {
+        setBandeau(messageErreur(erreur));
+      }
+    });
+  }
+
   /** Entrée envoie (sauf pendant une saisie en cours de composition du clavier). */
   function toucheChamp(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
@@ -350,6 +377,9 @@ export function Bulle() {
       if (photoAppareil) {
         envoi = envoyerPhoto(client, roomId, photoAppareil);
         setPhotoAppareil(null);
+      } else if (vocalAppareil) {
+        envoi = envoyerVocal(client, roomId, vocalAppareil.son, vocalAppareil.dureeMs);
+        setVocalAppareil(null);
       } else if (appareil.id === undefined) {
         envoi = envoyerMessage(client, roomId, appareil.corps);
         setTexte('');
@@ -451,44 +481,58 @@ export function Bulle() {
       <form className="bulle__saisie" onSubmit={envoyer}>
         {bandeau && <Bandeau message={bandeau} />}
         <div className="bulle__rangee">
-          <input
-            ref={champPhoto}
-            type="file"
-            accept="image/*"
-            className="masque"
-            aria-label="Envoyer une photo"
-            disabled={!peutEcrire}
-            onChange={(e) => choisirPhoto(e.target.files?.[0])}
+          {!enregistre && (
+            <>
+              <input
+                ref={champPhoto}
+                type="file"
+                accept="image/*"
+                className="masque"
+                aria-label="Envoyer une photo"
+                disabled={!peutEcrire}
+                onChange={(e) => choisirPhoto(e.target.files?.[0])}
+              />
+              <button
+                type="button"
+                className="bulle__photo"
+                aria-label="Envoyer une photo"
+                disabled={!peutEcrire}
+                onClick={() => champPhoto.current?.click()}
+              >
+                <IconeAppareilPhoto />
+              </button>
+            </>
+          )}
+          <Enregistreur
+            actif={peutEcrire}
+            onEnregistre={envoyerUnVocal}
+            onErreur={setBandeau}
+            onEnCours={setEnregistre}
           />
-          <button
-            type="button"
-            className="bulle__photo"
-            aria-label="Envoyer une photo"
-            disabled={!peutEcrire}
-            onClick={() => champPhoto.current?.click()}
-          >
-            <IconeAppareilPhoto />
-          </button>
-          <input
-            className="bulle__champ"
-            aria-label="Écris un message"
-            placeholder="Écris un message"
-            maxLength={LONGUEUR_MAX_MESSAGE}
-            autoComplete="off"
-            enterKeyHint="send"
-            value={texte}
-            disabled={!peutEcrire}
-            onChange={(e) => ecrire(e.target.value)}
-            onKeyDown={toucheChamp}
-          />
-          <button
-            type="submit"
-            className="bulle__envoyer"
-            aria-label="Envoyer"
-            disabled={!peutEcrire}
-          >
-            <IconeEnvoyer />
-          </button>
+          {!enregistre && (
+            <>
+              <input
+                className="bulle__champ"
+                aria-label="Écris un message"
+                placeholder="Écris un message"
+                maxLength={LONGUEUR_MAX_MESSAGE}
+                autoComplete="off"
+                enterKeyHint="send"
+                value={texte}
+                disabled={!peutEcrire}
+                onChange={(e) => ecrire(e.target.value)}
+                onKeyDown={toucheChamp}
+              />
+              <button
+                type="submit"
+                className="bulle__envoyer"
+                aria-label="Envoyer"
+                disabled={!peutEcrire}
+              >
+                <IconeEnvoyer />
+              </button>
+            </>
+          )}
         </div>
       </form>
 
@@ -503,6 +547,7 @@ export function Bulle() {
           onAnnuler={() => {
             setAppareil(null);
             setPhotoAppareil(null);
+            setVocalAppareil(null);
           }}
         />
       )}

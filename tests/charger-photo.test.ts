@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MatrixClient } from 'matrix-js-sdk';
-import { chargerPhoto } from '../src/matrix/bulles';
+import { chargerPhoto, chargerVocal } from '../src/matrix/bulles';
 import { chiffrerImage, type FichierChiffre } from '../src/matrix/piece-jointe';
 
 const client = {
@@ -12,7 +12,8 @@ function reponse(octets: Uint8Array, tailleAnnoncee = octets.length, ok = true) 
   return {
     ok,
     headers: { get: (nom: string) => (nom === 'content-length' ? String(tailleAnnoncee) : null) },
-    arrayBuffer: async () => octets.buffer.slice(octets.byteOffset, octets.byteOffset + octets.byteLength),
+    arrayBuffer: async () =>
+      octets.buffer.slice(octets.byteOffset, octets.byteOffset + octets.byteLength),
   };
 }
 
@@ -27,7 +28,10 @@ async function paquet(): Promise<{ chiffre: Uint8Array; file: FichierChiffre }> 
 describe('chargerPhoto', () => {
   it('télécharge, vérifie et déchiffre une photo normale', async () => {
     const { chiffre, file } = await paquet();
-    vi.stubGlobal('fetch', vi.fn(async () => reponse(chiffre)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reponse(chiffre)),
+    );
     const blob = await chargerPhoto(client, file);
     expect(blob).not.toBeNull();
     expect((blob as Blob).type).toBe('image/jpeg');
@@ -51,13 +55,19 @@ describe('chargerPhoto', () => {
   it('refuse un paquet trop gros même si l’en-tête ment', async () => {
     const { file } = await paquet();
     const enorme = new Uint8Array(11 * 1024 * 1024);
-    vi.stubGlobal('fetch', vi.fn(async () => reponse(enorme, 1000)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reponse(enorme, 1000)),
+    );
     expect(await chargerPhoto(client, file)).toBeNull();
   });
 
   it('réponse serveur en échec : null, sans planter', async () => {
     const { chiffre, file } = await paquet();
-    vi.stubGlobal('fetch', vi.fn(async () => reponse(chiffre, chiffre.length, false)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reponse(chiffre, chiffre.length, false)),
+    );
     expect(await chargerPhoto(client, file)).toBeNull();
   });
 
@@ -66,5 +76,43 @@ describe('chargerPhoto', () => {
     vi.stubGlobal('fetch', fetchEspion);
     expect(await chargerPhoto(client, { url: 'mxc://x' } as never)).toBeNull();
     expect(fetchEspion).not.toHaveBeenCalled();
+  });
+});
+
+describe('chargerVocal', () => {
+  it('télécharge et déchiffre un vocal : un son, jamais une image', async () => {
+    const son = new Blob([new Uint8Array(2000).fill(3)], { type: 'audio/webm;codecs=opus' });
+    const { chiffre, file } = await chiffrerImage(son);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reponse(chiffre)),
+    );
+    const blob = await chargerVocal(client, { ...file, url: 'mxc://sia.tail94dc60.ts.net/v' });
+    expect((blob as Blob).type).toBe('audio/webm;codecs=opus');
+  });
+
+  it('un type annoncé bizarre devient audio/webm (jamais du HTML ou une image)', async () => {
+    const son = new Blob([new Uint8Array(500).fill(1)], { type: 'text/html' });
+    const { chiffre, file } = await chiffrerImage(son);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reponse(chiffre)),
+    );
+    const blob = await chargerVocal(client, { ...file, url: 'mxc://sia.tail94dc60.ts.net/v' });
+    expect((blob as Blob).type).toBe('audio/webm');
+  });
+
+  it('un vocal modifié en route est refusé', async () => {
+    const son = new Blob([new Uint8Array(500).fill(1)], { type: 'audio/webm' });
+    const { chiffre, file } = await chiffrerImage(son);
+    const abime = chiffre.slice();
+    abime[0] = (abime[0] ?? 0) ^ 1;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reponse(abime)),
+    );
+    expect(
+      await chargerVocal(client, { ...file, url: 'mxc://sia.tail94dc60.ts.net/v' }),
+    ).toBeNull();
   });
 });

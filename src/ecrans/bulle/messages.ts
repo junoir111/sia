@@ -29,7 +29,18 @@ export type Message = {
   moi: boolean;
   envoi: EtatEnvoi;
   photo?: FichierChiffre;
+  /** Message vocal (alors `texte` est vide) : fichier chiffré et durée annoncée par l'expéditeur. */
+  vocal?: { file: FichierChiffre; dureeMs: number };
 };
+
+/** Durée annoncée d'un vocal, ramenée entre 0 et 60 s (c'est l'expéditeur qui l'écrit : on ne lui fait pas confiance). */
+function dureeVocal(info: unknown): number {
+  const brute =
+    typeof info === 'object' && info !== null ? (info as Record<string, unknown>).duration : 0;
+  return typeof brute === 'number' && Number.isFinite(brute)
+    ? Math.min(Math.max(brute, 0), 60_000)
+    : 0;
+}
 
 /** Statuts d'un écho local (les autres, dont « annulé », ne sont pas montrés). */
 const ETATS_ECHO = new Map<EventStatus, EtatEnvoi>([
@@ -69,6 +80,13 @@ function lireMessage(
   // Message PHOTO : le fichier chiffré est vérifié ici ; les octets sont téléchargés et déchiffrés à l'affichage.
   if (contenu.msgtype === MsgType.Image && estFichierChiffre(contenu.file)) {
     return { ...commun, texte: '', photo: contenu.file };
+  }
+  if (contenu.msgtype === MsgType.Audio && estFichierChiffre(contenu.file)) {
+    return {
+      ...commun,
+      texte: '',
+      vocal: { file: contenu.file, dureeMs: dureeVocal(contenu.info) },
+    };
   }
   const corps: unknown = contenu.body;
   if (typeof corps !== 'string' || corps.trim() === '') return null;

@@ -46,6 +46,7 @@ import {
 import {
   chiffrerImage,
   dechiffrerImage,
+  dechiffrerVocal,
   estFichierChiffre,
   type FichierChiffre,
 } from './piece-jointe';
@@ -1348,6 +1349,65 @@ export async function envoyerPhoto(c: MatrixClient, roomId: string, image: Blob)
  * téléchargement, l'empreinte ou le déchiffrement échoue (jamais d'exception). Le serveur n'a vu que le paquet chiffré.
  */
 export async function chargerPhoto(c: MatrixClient, file: FichierChiffre): Promise<Blob | null> {
+  return telechargerDechiffre(c, file, dechiffrerImage);
+}
+
+/** Plus long vocal accepté (au-delà, l'enregistrement s'arrête tout seul). */
+export const DUREE_VOCAL_MAX_MS = 60_000;
+/** Un vocal d'une minute en Opus pèse ~0,5 Mo : 3 Mo laisse de la marge sans accepter n'importe quoi. */
+const TAILLE_VOCAL_MAX = 3 * 1024 * 1024;
+
+/**
+ * Envoie un MESSAGE VOCAL dans une bulle chiffrée et saine. Même chemin que la photo : le son est chiffré sur CE
+ * téléphone, le serveur ne reçoit qu'un paquet illisible sans type ni nom, la clé voyage dans l'événement chiffré
+ * et disparaît avec lui. Mêmes refus que pour un message texte.
+ */
+export async function envoyerVocal(
+  c: MatrixClient,
+  roomId: string,
+  son: Blob,
+  dureeMs: number,
+): Promise<string> {
+  if (!(son instanceof Blob) || son.size === 0 || son.size > TAILLE_VOCAL_MAX) {
+    throw new Error('Vocal invalide.');
+  }
+  if (!Number.isFinite(dureeMs) || dureeMs <= 0) throw new Error('Vocal invalide.');
+  salonValide(c, roomId);
+  const preparation = preparationConnue(c, roomId) ?? (await preparationFraiche(c, roomId));
+  controleAvantEnvoi(c, roomId, preparation);
+
+  const { chiffre, file } = await chiffrerImage(son);
+  const paquet = new Blob([chiffre as BlobPart], { type: 'application/octet-stream' });
+  const { content_uri } = await c.uploadContent(paquet, {
+    type: 'application/octet-stream',
+    includeFilename: false,
+  });
+
+  const fraiche = preparationConnue(c, roomId) ?? preparation;
+  controleAvantEnvoi(c, roomId, fraiche);
+  const contenu = {
+    msgtype: MsgType.Audio,
+    body: 'Vocal',
+    info: {
+      mimetype: file.mimetype,
+      size: chiffre.length,
+      duration: Math.round(Math.min(dureeMs, DUREE_VOCAL_MAX_MS)),
+    },
+    file: { ...file, url: content_uri },
+  };
+  return envoyerVerifie(c, roomId, () => c.sendMessage(roomId, contenu as never));
+}
+
+/** Télécharge et déchiffre un vocal reçu. Rend un Blob audio, ou null (jamais d'exception). */
+export async function chargerVocal(c: MatrixClient, file: FichierChiffre): Promise<Blob | null> {
+  return telechargerDechiffre(c, file, dechiffrerVocal);
+}
+
+async function telechargerDechiffre(
+  c: MatrixClient,
+  file: FichierChiffre,
+  dechiffrer: (file: FichierChiffre, octets: Uint8Array) => Promise<Blob | null>,
+): Promise<Blob | null> {
   if (!estFichierChiffre(file)) return null;
   const url = c.mxcUrlToHttp(file.url, undefined, undefined, undefined, false, true, true);
   if (!url) return null;
@@ -1363,7 +1423,7 @@ export async function chargerPhoto(c: MatrixClient, file: FichierChiffre): Promi
     if (Number.isFinite(annonce) && annonce > TAILLE_PAQUET_MAX) return null;
     const octets = new Uint8Array(await reponse.arrayBuffer());
     if (octets.length > TAILLE_PAQUET_MAX) return null;
-    return await dechiffrerImage(file, octets);
+    return await dechiffrer(file, octets);
   } catch {
     return null;
   }

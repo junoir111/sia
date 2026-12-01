@@ -92,6 +92,31 @@ export async function dechiffrerImage(
   file: FichierChiffre,
   chiffre: Uint8Array,
 ): Promise<Blob | null> {
+  const clair = await dechiffrerOctets(file, chiffre);
+  if (!clair) return null;
+  const type = typeof file.mimetype === 'string' ? file.mimetype : 'image/jpeg';
+  return new Blob([clair], { type: type.startsWith('image/') ? type : 'image/jpeg' });
+}
+
+/** Types de son acceptés pour un vocal (ce que MediaRecorder produit sur Android et dans les navigateurs). */
+const TYPES_VOCAL = ['audio/webm', 'audio/ogg', 'audio/mp4'];
+
+/** Comme dechiffrerImage, pour un message vocal : rend un Blob audio, ou null si quoi que ce soit cloche. */
+export async function dechiffrerVocal(
+  file: FichierChiffre,
+  chiffre: Uint8Array,
+): Promise<Blob | null> {
+  const clair = await dechiffrerOctets(file, chiffre);
+  if (!clair) return null;
+  const type = typeof file.mimetype === 'string' ? file.mimetype : '';
+  const accepte = TYPES_VOCAL.some((t) => type === t || type.startsWith(`${t};`));
+  return new Blob([clair], { type: accepte ? type : 'audio/webm' });
+}
+
+async function dechiffrerOctets(
+  file: FichierChiffre,
+  chiffre: Uint8Array,
+): Promise<ArrayBuffer | null> {
   try {
     if (file.v !== 'v2' || file.key.alg !== 'A256CTR') return null;
     if (!memeTexte(await sha256(chiffre), file.hashes.sha256)) return null;
@@ -103,8 +128,7 @@ export async function dechiffrerImage(
       cle,
       chiffre as BufferSource,
     );
-    const type = typeof file.mimetype === 'string' ? file.mimetype : 'image/jpeg';
-    return new Blob([clair], { type: type.startsWith('image/') ? type : 'image/jpeg' });
+    return clair;
   } catch {
     return null;
   }
@@ -117,7 +141,5 @@ export function estFichierChiffre(valeur: unknown): valeur is FichierChiffre {
   if (f.v !== 'v2' || typeof f.url !== 'string') return false;
   if (typeof f.iv !== 'string' || typeof f.key !== 'object' || f.key === null) return false;
   const hashes = f.hashes as Record<string, unknown> | null;
-  return (
-    typeof hashes === 'object' && hashes !== null && typeof hashes.sha256 === 'string'
-  );
+  return typeof hashes === 'object' && hashes !== null && typeof hashes.sha256 === 'string';
 }
